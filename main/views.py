@@ -7,6 +7,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.utils.html import strip_tags
 import datetime
+import requests
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.urls import reverse
@@ -51,7 +52,7 @@ def create_product(request):
 
         if form.is_valid():
             product_entry = form.save(commit=False)
-            product_entry.user = request.user
+            product_entry.user = request.user #mastikan user yang create product
             product_entry.save()
             saved_product = Product.objects.get(id=product_entry.id)
             return HttpResponseRedirect(reverse('main:show_main'))
@@ -290,3 +291,55 @@ def login_ajax(request):
         'status': False,
         'message': 'Invalid request method.'
     }, status=400)
+
+def proxy_image(request):
+    image_url = request.GET.get('url')
+    if not image_url:
+        return HttpResponse('No URL provided', status=400)
+    
+    try:
+        # Fetch image from external source
+        response = requests.get(image_url, timeout=10)
+        response.raise_for_status()
+        
+        # Return the image with proper content type
+        return HttpResponse(
+            response.content,
+            content_type=response.headers.get('Content-Type', 'image/jpeg')
+        )
+    except requests.RequestException as e:
+        return HttpResponse(f'Error fetching image: {str(e)}', status=500)
+    
+
+@csrf_exempt
+def create_product_flutter(request):
+    if request.method == 'POST':
+        data = json.loads(request.body)
+        
+        name = strip_tags(data.get("name", ""))
+        description = strip_tags(data.get("description", ""))
+        price = data.get("price", 0)
+        stock = data.get("stock", 0)
+        
+        category = data.get("category", "")
+        thumbnail = data.get("thumbnail", "")
+        is_featured = data.get("is_featured", False)
+
+        # Jika kamu memakai authentication
+        user = request.user if request.user.is_authenticated else None
+        
+        new_product = Product(
+            name=name,
+            description=description,
+            proce=price,
+            stock=stock,
+            category=category,
+            thumbnail=thumbnail,
+            is_featured=is_featured,
+            user=user,
+        )
+        new_product.save()
+
+        return JsonResponse({"status": "success"}, status=200)
+
+    return JsonResponse({"status": "error"}, status=401)

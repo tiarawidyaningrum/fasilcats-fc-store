@@ -1,61 +1,167 @@
-## Jawaban Pertanyaan Tugas 6
+# Menjawab Pertanyaan Tugas 9: Integrasi Layanan Web Django dengan Aplikasi Flutter
 
-### 1. Apa perbedaan antara synchronous request dan asynchronous request?
-synchronous request 
--definisi, Permintaan dikirim, dan browser menunggu respons hingga selesai.
--blocking, Memblokir (Blocking). Thread utama diblokir, membuat UI freeze atau hang.
--alur kerja, Permintaan harus dieksekusi secara berurutan.
+## 1. Jelaskan mengapa kita perlu membuat model Dart saat mengambil/mengirim data JSON? Apa konsekuensinya jika langsung memetakan Map<String, dynamic> tanpa model (terkait validasi tipe, null-safety, maintainability)?
+JSON yang diterima bersifat dynamic (Map<String, dynamic>), sehingga rawan kesalahan tipe.
+Dengan model Dart, setiap field memiliki tipe yang jelas (misalnya String, int, double), sehingga error dapat terdeteksi lebih awal.
+Compiler dapat membantu memastikan bahwa tipe data sesuai.
 
-asynchronous request
--definisi, Permintaan dikirim, dan browser tidak menunggu.
--blocking, Tidak Memblokir (Non-blocking). Thread utama tetap bebas.
--alur kerja, Permintaan dikirim di background, dan hasil ditangani oleh callback function.
+Konsekuensi: Rawan error tipe data. Tidak ada pengecekan null secara otomatis. Kode menjadi sulit dibaca dan dikelola. Perubahan API akan memengaruhi banyak file secara langsung.
 
-### 2. Bagaimana AJAX bekerja di Django (alur request–response)?
-AJAX di Django memungkinkan pertukaran data secara parsial antara frontend dan backend tanpa page reload. dengan alur
+## 2. Apa fungsi package http dan CookieRequest dalam tugas ini? Jelaskan perbedaan peran http vs CookieRequest.
+Package http:
+Digunakan untuk request umum seperti GET dan POST tanpa autentikasi cookie.
+Cocok untuk akses data publik atau endpoint tanpa session.
 
-Client-Side (Frontend)
--action user (misalnya klik tombol "Add Product") memicu event listener JavaScript.
--JavaScript (menggunakan fetch() API atau XMLHttpRequest) membuat permintaan asinkron (misalnya POST/GET) ke URL Django. Data dikirim dalam format ringan, umumnya FormData atau JSON.
+CookieRequest:
+Disediakan oleh package pbp_django_auth.
+Menyimpan dan mengirim cookie session Django secara otomatis.
+Digunakan pada fitur yang memerlukan autentikasi seperti login, logout, dan form create product.
 
-Server-Side (Django)
--Django Router (urls.py) mengarahkan permintaan ke View Function yang ditujukan untuk AJAX (misalnya add_product_entry_ajax).
--View Function memproses data, melakukan validasi (menggunakan ProductForm atau AuthenticationForm) dan sanitasi (strip_tags) untuk keamanan.
--Setelah berinteraksi dengan database (CRUD), View tidak me-render template HTML. Sebaliknya, ia mengembalikan respons ringan berupa JsonResponse (berisi data baru atau pesan status) atau HttpResponse(status=xxx).
+## 3. Jelaskan mengapa instance CookieRequest perlu untuk dibagikan ke semua komponen di aplikasi Flutter. 
+Karena:
+CookieRequest menyimpan session user (cookie Django).
+Jika setiap halaman membuat instance sendiri, maka:
+cookie tidak konsisten,
+user dianggap logout di halaman lain,
+autentikasi tidak berjalan.
 
-Client-Side (Frontend)
--JavaScript menerima respons JSON/status.
--JavaScript kemudian memperbarui bagian tertentu dari DOM (Document Object Model) halaman (misalnya, menambahkan card produk baru ke grid atau menampilkan Toast notification) tanpa harus memuat ulang seluruh halaman.
+Dengan membaginya melalui Provider:
+semua widget memakai session yang sama,
+user tetap login di seluruh aplikasi,
+sinkronisasi data dan state dapat terjaga.
 
-### 3. Apa keuntungan menggunakan AJAX dibandingkan render biasa di Django?
-Keuntungan: AJAX;	Render Biasa
-Kecepatan & Responsivitas:
-	Lebih cepat dan responsif karena hanya data kecil yang ditukar; 
-  Lebih lambat karena membutuhkan full page reload untuk setiap interaksi.
-Pengalaman Pengguna (UX):
-	Mulus (seamless), UI tidak terblokir, dan konteks pengguna (seperti scroll position) tetap terjaga;	
-  Terputus-putus (jarring), mengganggu alur pengguna.
-Efisiensi Bandwidth	Sangat:
- efisien, hanya mengirim dan menerima data (JSON/XML);
- Membutuhkan bandwidth lebih besar karena harus mengirim HTML, CSS, dan JavaScript secara berulang.
-Interaktivitas:
-	Tinggi. Memungkinkan live update dan state management yang kompleks di client-side;	
-  Rendah. Interaktivitas harus diimplementasikan dengan pengiriman form berulang.
+## 4. Jelaskan konfigurasi konektivitas yang diperlukan agar Flutter dapat berkomunikasi dengan Django. Mengapa kita perlu menambahkan 10.0.2.2 pada ALLOWED_HOSTS, mengaktifkan CORS dan pengaturan SameSite/cookie, dan menambahkan izin akses internet di Android? Apa yang akan terjadi jika konfigurasi tersebut tidak dilakukan dengan benar?
+10.0.2.2 adalah alamat khusus Android Emulator yang mengarah ke localhost komputer pengembang.
+Tanpa ini, Django akan memblokir request karena dianggap tidak aman.
 
-### 4. Bagaimana cara memastikan keamanan saat menggunakan AJAX untuk fitur Login dan Register di Django?
-Cross-Site Request Forgery (CSRF) Protection:
--Semua request POST, PUT, dan DELETE ke endpoint AJAX harus menyertakan CSRF Token di dalam request body (FormData) atau header (X-CSRFToken). mencegah request berbahaya dari domain lain.
--Meskipun View Function diberi dekorator @csrf_exempt (jika menggunakan body JSON), metode yang lebih aman adalah menggunakan FormData dengan token terlampir, atau JSON dengan token di header, dan membiarkan Django memverifikasinya.
+Flutter (mobile) adalah cross-origin client.
+Jika CORS dimatikan, Django akan menolak semua request dari aplikasi.
 
-Menggunakan HTTPS: Menggunakan protokol HTTPS adalah wajib. Ini mengenkripsi semua data sensitif (seperti password dan username) saat transit, mencegah penyadapan (Man-in-the-Middle Attack).
+Cookie Django default-nya SameSite=Lax, tidak mengizinkan cookie dikirim dari aplikasi non-browser.
+Harus diubah ke "None" agar Flutter dapat mengirim session cookie.
 
-Django Forms & Built-in Validation: Menggunakan UserCreationForm dan AuthenticationForm di backend (di endpoint AJAX) memastikan bahwa validasi standar (keamanan password, ketersediaan username) dilakukan oleh framework Django yang terpercaya.
+<uses-permission android:name="android.permission.INTERNET"/>
+Tanpa ini, aplikasi tidak dapat melakukan request ke Django sama sekali.
 
-Backend Rate Limiting: Menerapkan batas percobaan login di backend untuk mencegah serangan brute-force yang mengeksploitasi kecepatan endpoint AJAX.
+jika salah:
+Flutter tidak bisa login (cookie tidak terkirim).
+Request ke Django error 403 Forbidden atau CORS policy blocked.
+Fetch data gagal atau timeout.
+Aplikasi tidak dapat memuat atau mengirim data.
 
-### 5. Bagaimana AJAX mempengaruhi pengalaman pengguna (User Experience) pada website?
-AJAX secara fundamental mengubah dan meningkatkan pengalaman pengguna (UX) dengan menciptakan pengalaman yang lebih modern, cepat, dan interaktif:
--Responsivitas Instan: Menghilangkan jeda yang disebabkan oleh full page reload. Aksi seperti menambahkan produk atau login terasa instan.
--Feedback Asinkron: AJAX memungkinkan penggunaan Loading State, Error State, dan Toast Notification (seperti yang diimplementasikan di Tugas 6). Pengguna mendapatkan umpan balik langsung (misalnya, spinner saat data dimuat, atau toast "Product Added!") tanpa harus menunggu redirect halaman, sehingga mengurangi frustrasi.
--Pengurangan "Blank Page": Pengguna tidak akan melihat halaman putih kosong selama loading, karena hanya bagian tertentu dari konten yang diperbarui.
--Pengelolaan Konteks: Pengguna dapat memfilter produk, mengedit form di modal, atau menghapus item tanpa kehilangan scroll position atau state aplikasi mereka.
+## 5. Jelaskan mekanisme pengiriman data mulai dari input hingga dapat ditampilkan pada Flutter.
+User mengisi form (contoh: Create Product).
+Controller menangkap seluruh input.
+Data dikonversi menjadi JSON.
+JSON dikirim ke Django melalui CookieRequest.post().
+Django memproses request: membaca JSON, memvalidasi,menyimpan ke database.
+Django mengembalikan respons JSON (status: success).
+Flutter menerima respons, lalu: menampilkan snackbar “Berhasil menambahkan produk”, menavigasi kembali ke halaman list product.
+Halaman list memanggil endpoint GET Django untuk mengambil data terbaru.
+JSON diterjemahkan menjadi model Dart.
+Flutter menampilkan daftar product secara dinamis.
+
+## 6. Jelaskan mekanisme autentikasi dari login, register, hingga logout. Mulai dari input data akun pada Flutter ke Django hingga selesainya proses autentikasi oleh Django dan tampilnya menu pada Flutter.
+a. Register
+
+Flutter mengirim data akun baru ke Django.
+
+Django membuat user baru di database.
+
+Django mengembalikan respons JSON success.
+
+b. Login
+
+Flutter mengirim username & password menggunakan CookieRequest.login().
+
+Django memverifikasi user:
+
+jika benar → Django membuat session cookie,
+
+cookie disimpan secara otomatis oleh CookieRequest.
+
+Flutter menampilkan halaman main menu.
+
+c. Logout
+
+Flutter memanggil CookieRequest.logout().
+
+Django menghapus session di server.
+
+Cookie di Flutter dibersihkan.
+
+Aplikasi kembali ke halaman login.
+
+## 7. Jelaskan bagaimana cara kamu mengimplementasikan checklist di atas secara step-by-step! (bukan hanya sekadar mengikuti tutorial).
+
+Berikut langkah-langkah yang benar-benar saya lakukan (bukan sekadar mengikuti tutorial):
+
+Langkah 1 — Menyiapkan Endpoint Django
+
+Membuat view create_product_flutter.
+
+Menambahkan route pada urls.py.
+
+Mengaktifkan CORS dan SameSite.
+
+Menambahkan 10.0.2.2 di ALLOWED_HOSTS.
+
+Langkah 2 — Menambahkan Dependency Flutter
+
+Instal package:
+
+provider
+
+http
+
+pbp_django_auth
+
+Langkah 3 — Setup CookieRequest Provider
+
+Menambahkan ChangeNotifierProvider(create: (_) => CookieRequest()) pada main.dart.
+
+Langkah 4 — Membuat Model Product
+
+Generate model Dart dari JSON Django.
+
+Implementasi fromJson() dan toJson().
+
+Langkah 5 — Fetch Data Product
+
+Menggunakan http.get untuk endpoint publik.
+
+Mengonversi JSON → model Product.
+
+Langkah 6 — Membuat Form Input Product Flutter
+
+Membuat controller:
+
+nameController
+
+descriptionController
+
+priceController
+
+Membuat button “Save” yang mengirim POST ke Django.
+
+Langkah 7 — Integrasi Login & Logout
+
+Implementasi form login.
+
+Memanggil request.login().
+
+Menyimpan session ke provider.
+
+Langkah 8 — Testing dan Debugging
+
+Testing error CORS.
+
+Testing validasi model Dart.
+
+Verifikasi: create, fetch, login, logout.
+
+Langkah 9 — Dokumentasi & Push ke GitHub
+
+Menulis README ini.
+
+Melakukan git add, git commit, dan git push.
