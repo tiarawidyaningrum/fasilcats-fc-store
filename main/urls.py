@@ -1,6 +1,6 @@
 from django.urls import path
 from . import views
-from main.views import edit_product, delete_product
+from main.views import edit_product, delete_product, proxy_image, create_product_flutter
 
 app_name = 'main'
 
@@ -33,4 +33,7 @@ urlpatterns = [
     # AJAX endpoints for authentication
     path('register-ajax/', views.register_ajax, name='register_ajax'),
     path('login-ajax/', views.login_ajax, name='login_ajax'),
+
+    path('proxy-image/', proxy_image, name='proxy_image'),
+    path('create-flutter/', create_product_flutter, name='create_product_flutter'),
 ]
